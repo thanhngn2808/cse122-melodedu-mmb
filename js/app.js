@@ -29,7 +29,8 @@ const PAGES = {
   'teacher-lessons': { file: 'teacher-lessons.html', name: 'Bài giảng nhạc lý', kicker: 'CÔNG CỤ GIẢNG DẠY', minRole: 'teacher' },
   'teacher-analysis': { file: 'teacher-class-analysis.html', name: 'Phân tích lớp', kicker: 'CÔNG CỤ GIẢNG DẠY', minRole: 'teacher' },
   'admin-users': { file: 'admin-user-management.html', name: 'Người dùng & lớp', kicker: 'QUẢN LÝ HỆ THỐNG', minRole: 'admin' },
-  'admin-catalog': { file: 'admin-catalog-config.html', name: 'Danh mục thư viện', kicker: 'QUẢN LÝ HỆ THỐNG', minRole: 'admin' }
+  'admin-catalog': { file: 'admin-catalog-config.html', name: 'Danh mục thư viện', kicker: 'QUẢN LÝ HỆ THỐNG', minRole: 'admin' },
+  'admin-classes': { file: 'admin-class-management.html', name: 'Lớp & phân công', kicker: 'QUẢN LÝ HỆ THỐNG', minRole: 'admin' }
 };
 const PAGE = PAGES[document.body.dataset.page] ? document.body.dataset.page : 'home';
 const ROLE_LABELS = { student: 'Học sinh', teacher: 'Giáo viên', admin: 'Quản trị viên' };
@@ -1452,7 +1453,7 @@ function applyAuthState() {
 }
 
 // ===== Teacher content store =====
-function defaultCatalog() { return { genres: ['Thiếu nhi', 'Dân ca', 'Cổ điển', 'Nhạc nhẹ'], levels: ['Cơ bản', 'Trung bình', 'Nâng cao'], classes: ['Lớp A', 'Lớp B'] }; }
+function defaultCatalog() { return { genres: ['Thiếu nhi', 'Dân ca', 'Cổ điển', 'Nhạc nhẹ'], levels: ['Cơ bản', 'Trung bình', 'Nâng cao'], classes: ['Lớp A', 'Lớp B'], classTeachers: {} }; }
 function loadContent() {
   const base = { songs: [], listening: [], lessons: [], suggestions: [], submissions: [], catalog: defaultCatalog() };
   try {
@@ -1469,7 +1470,8 @@ function loadContent() {
         catalog: {
           genres: Array.isArray(cat.genres) && cat.genres.length ? cat.genres : d.genres,
           levels: Array.isArray(cat.levels) && cat.levels.length ? cat.levels : d.levels,
-          classes: Array.isArray(cat.classes) && cat.classes.length ? cat.classes : d.classes
+          classes: Array.isArray(cat.classes) && cat.classes.length ? cat.classes : d.classes,
+          classTeachers: cat.classTeachers && typeof cat.classTeachers === 'object' && !Array.isArray(cat.classTeachers) ? cat.classTeachers : d.classTeachers
         }
       };
     }
@@ -2154,6 +2156,48 @@ function syncCustomLessons() {
 }
 
 // ===== Admin =====
+const CATALOG_KEYS = ['genres', 'levels', 'classes'];
+const CATALOG_LABELS = { genres: 'thể loại nhạc', levels: 'cấp độ', classes: 'lớp học' };
+const CATALOG_ICONS = { genres: 'music', levels: 'target', classes: 'user' };
+
+function adminDialog({ title, message, defaultValue = null, confirmLabel = 'Xác nhận' }) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'help-dialog admin-dialog';
+    dialog.setAttribute('aria-label', title);
+    dialog.innerHTML = `
+      <p class="eyebrow">XÁC NHẬN QUẢN TRỊ</p><h2>${escapeHtml(title)}</h2>
+      <p>${escapeHtml(message)}</p>
+      ${defaultValue !== null ? `<form class="admin-dialog-form" id="admin-dialog-form"><label class="field-label" for="admin-dialog-input">${escapeHtml(title)}</label><input class="text-input" id="admin-dialog-input" maxlength="60" value="${escapeHtml(defaultValue)}" required></form>` : ''}
+      <div class="admin-dialog-actions"><button class="button button-outline" data-admin-dialog="cancel">Hủy</button><button class="button button-lime" data-admin-dialog="confirm" ${defaultValue !== null ? 'type="submit" form="admin-dialog-form"' : ''}>${escapeHtml(confirmLabel)}</button></div>`;
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      resolve(value);
+    };
+    dialog.addEventListener('close', () => finish(null));
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) { finish(null); return; }
+      if (event.target.closest('[data-admin-dialog="cancel"]')) finish(null);
+    });
+    const form = dialog.querySelector('#admin-dialog-form');
+    if (form) {
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        finish(dialog.querySelector('#admin-dialog-input').value.trim() || null);
+      });
+    } else {
+      dialog.querySelector('[data-admin-dialog="confirm"]').addEventListener('click', () => finish(true));
+    }
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    if (defaultValue !== null) dialog.querySelector('#admin-dialog-input').focus();
+  });
+}
+
 function renderAdmin() {
   const users = loadUsers();
   const counts = { student: 0, teacher: 0, admin: 0 };
@@ -2169,26 +2213,34 @@ function renderAdmin() {
     <nav class="teacher-tabs segmented" aria-label="Công cụ quản trị">
       <a class="segment ${PAGE === 'admin-users' ? 'active' : ''}" href="${PAGES['admin-users'].file}" ${PAGE === 'admin-users' ? 'aria-current="page"' : ''}>Người dùng & lớp</a>
       <a class="segment ${PAGE === 'admin-catalog' ? 'active' : ''}" href="${PAGES['admin-catalog'].file}" ${PAGE === 'admin-catalog' ? 'aria-current="page"' : ''}>Danh mục thư viện</a>
+      <a class="segment ${PAGE === 'admin-classes' ? 'active' : ''}" href="${PAGES['admin-classes'].file}" ${PAGE === 'admin-classes' ? 'aria-current="page"' : ''}>Lớp & phân công</a>
     </nav>
     <div id="admin-body"><p class="state-loading" role="status">Đang tải…</p></div>`;
   if (PAGE === 'admin-catalog') renderAdminCatalog();
+  else if (PAGE === 'admin-classes') renderAdminClasses();
   else renderAdminUsers(users);
 }
 
 function renderAdminUsers(users) {
   const adminBody = $('#admin-body');
   if (!adminBody) return;
-  adminBody.innerHTML =`
+  adminBody.innerHTML = `
     <div class="admin-panel">
       <div class="teacher-list-head"><span>TẠO TÀI KHOẢN</span><span class="section-note">Admin cấp tài khoản & xếp lớp</span></div>
-      <div class="admin-create">
-        <input class="text-input" id="admin-new-name" placeholder="Tên hiển thị">
-        <input class="text-input" id="admin-new-email" type="email" placeholder="Email">
-        <input class="text-input" id="admin-new-password" type="password" placeholder="Mật khẩu (≥6 ký tự)">
+      <form class="admin-create" id="admin-create-form" novalidate>
+        <label class="sr-only" for="admin-new-name">Tên hiển thị</label>
+        <input class="text-input" id="admin-new-name" placeholder="Tên hiển thị" autocomplete="name" required>
+        <label class="sr-only" for="admin-new-email">Email</label>
+        <input class="text-input" id="admin-new-email" type="email" placeholder="Email" autocomplete="email" required>
+        <label class="sr-only" for="admin-new-password">Mật khẩu</label>
+        <input class="text-input" id="admin-new-password" type="password" placeholder="Mật khẩu (≥6 ký tự)" autocomplete="new-password" required>
+        <label class="sr-only" for="admin-new-role">Vai trò</label>
         <select id="admin-new-role"><option value="student">Học sinh</option><option value="teacher">Giáo viên</option><option value="admin">Quản trị viên</option></select>
+        <label class="sr-only" for="admin-new-class">Lớp học</label>
         <select id="admin-new-class"><option value="">— Chưa xếp lớp —</option>${content.catalog.classes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select>
-        <button class="button button-lime" id="admin-create">${icon('user')} Tạo</button>
-      </div>
+        <button class="button button-lime" type="submit" id="admin-create">${icon('user')} Tạo</button>
+        <p class="admin-form-error" id="admin-create-error" role="alert" hidden></p>
+      </form>
     </div>
     <div class="admin-panel">
       <div class="teacher-list-head"><span>QUẢN LÝ NGƯỜI DÙNG (${users.length})</span><span class="section-note">Đổi vai trò, xếp lớp hoặc xóa</span></div>
@@ -2211,34 +2263,118 @@ function renderAdminCatalog() {
   const groups = [['genres', 'THỂ LOẠI NHẠC'], ['levels', 'CẤP ĐỘ'], ['classes', 'LỚP HỌC']];
   const adminBody = $('#admin-body');
   if (!adminBody) return;
-  adminBody.innerHTML =`<div class="catalog-grid">${groups.map(([key, label]) => `
+  adminBody.innerHTML = `<div class="catalog-grid">${groups.map(([key, label]) => `
     <div class="admin-panel">
       <div class="teacher-list-head"><span>${label} (${content.catalog[key].length})</span></div>
-      <div class="catalog-add"><input class="text-input" id="cat-new-${key}" placeholder="Thêm ${label.toLowerCase()}"><button class="button button-outline" data-cat-add="${key}">${icon('star')} Thêm</button></div>
+      <form class="catalog-add" data-cat-form="${key}" novalidate>
+        <label class="sr-only" for="cat-new-${key}">Thêm ${escapeHtml(CATALOG_LABELS[key])}</label>
+        <input class="text-input" id="cat-new-${key}" placeholder="Thêm ${escapeHtml(CATALOG_LABELS[key])}" maxlength="60" required>
+        <button class="button button-outline" type="submit">${icon(CATALOG_ICONS[key])} Thêm</button>
+      </form>
       <div class="catalog-list">${content.catalog[key].map((v) => `<span class="catalog-chip">${escapeHtml(v)}<button class="icon-button" data-cat-remove="${key}" data-cat-value="${escapeHtml(v)}" aria-label="Xóa ${escapeHtml(v)}">${icon('stop')}</button></span>`).join('') || '<p class="teacher-empty">Trống.</p>'}</div>
     </div>`).join('')}</div>`;
 }
 
+function renderAdminClasses() {
+  const adminBody = $('#admin-body');
+  if (!adminBody) return;
+  const users = loadUsers();
+  const teachers = users.filter((u) => u.role === 'teacher');
+  const students = users.filter((u) => u.role === 'student');
+  const classes = content.catalog.classes;
+  const classTeachers = content.catalog.classTeachers || {};
+  const teacherOptions = (selected) => `<option value="">— Chưa gán —</option>` + teachers.map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === selected ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
+  const classOptions = (selected) => classes.map((c) => `<option value="${escapeHtml(c)}" ${c === selected ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+  const studentRow = (s, withAssign) => `
+    <div class="admin-student-row">
+      <span class="avatar-initials">${escapeHtml(initials(s.name))}</span>
+      <span class="admin-user-copy"><strong>${escapeHtml(s.name)}</strong><small>${escapeHtml(s.email)}</small></span>
+      ${withAssign ? `<label class="sr-only" for="student-class-${escapeHtml(s.id)}">Lớp của ${escapeHtml(s.name)}</label>
+      <select id="student-class-${escapeHtml(s.id)}" class="admin-role" data-student-class="${escapeHtml(s.id)}" aria-label="Lớp của ${escapeHtml(s.name)}">
+        <option value="">— Chưa xếp lớp —</option>${classOptions(s.className)}
+      </select>` : `<button class="icon-button" data-student-unassign="${escapeHtml(s.id)}" aria-label="Bỏ lớp của ${escapeHtml(s.name)}">${icon('stop')}</button>`}
+    </div>`;
+  const unassigned = students.filter((s) => !s.className || !classes.includes(s.className));
+  adminBody.innerHTML = `
+    <div class="admin-panel">
+      <div class="teacher-list-head"><span>TẠO LỚP HỌC</span><span class="section-note">Tự động đồng bộ với danh mục lớp</span></div>
+      <form class="admin-create admin-class-create" id="admin-class-form" novalidate>
+        <label class="sr-only" for="admin-class-name">Tên lớp</label>
+        <input class="text-input" id="admin-class-name" placeholder="Tên lớp (VD: Lớp C)" maxlength="60" required>
+        <label class="sr-only" for="admin-class-teacher">Giáo viên chủ nhiệm</label>
+        <select id="admin-class-teacher">${teacherOptions('')}</select>
+        <button class="button button-lime" type="submit" id="admin-class-submit">${icon('user')} Tạo lớp</button>
+        <p class="admin-form-error" id="admin-class-error" role="alert" hidden></p>
+      </form>
+    </div>
+    <div class="admin-panel">
+      <div class="teacher-list-head"><span>DANH SÁCH LỚP (${classes.length})</span><span class="section-note">${students.length} học sinh · ${teachers.length} giáo viên</span></div>
+      <div class="admin-classes">${classes.map((cls) => {
+        const members = students.filter((s) => s.className === cls);
+        return `
+        <div class="admin-class-row">
+          <span class="admin-class-name">${escapeHtml(cls)}<small>${members.length} học sinh</small></span>
+          <label class="sr-only" for="class-teacher-${escapeHtml(cls)}">Giáo viên chủ nhiệm ${escapeHtml(cls)}</label>
+          <select id="class-teacher-${escapeHtml(cls)}" class="admin-role" data-class-teacher="${escapeHtml(cls)}" aria-label="Giáo viên chủ nhiệm của ${escapeHtml(cls)}">${teacherOptions(classTeachers[cls] || '')}</select>
+          <span class="admin-class-actions">
+            <button class="icon-button" data-class-rename="${escapeHtml(cls)}" aria-label="Đổi tên lớp ${escapeHtml(cls)}">${icon('clipboard')}</button>
+            <button class="icon-button" data-class-delete="${escapeHtml(cls)}" aria-label="Xóa lớp ${escapeHtml(cls)}">${icon('stop')}</button>
+          </span>
+        </div>
+        <details class="admin-class-details">
+          <summary>Học sinh của ${escapeHtml(cls)} (${members.length})</summary>
+          <div class="admin-class-students">${members.length ? members.map((s) => studentRow(s, false)).join('') : '<p class="teacher-empty">Chưa có học sinh trong lớp này.</p>'}</div>
+        </details>`;
+      }).join('') || '<p class="teacher-empty">Chưa có lớp học. Hãy tạo lớp đầu tiên.</p>'}</div>
+    </div>
+    <div class="admin-panel">
+      <div class="teacher-list-head"><span>HỌC SINH CHƯA XẾP LỚP (${unassigned.length})</span><span class="section-note">Gán lớp trực tiếp tại đây</span></div>
+      <div class="admin-class-students">${unassigned.length ? unassigned.map((s) => studentRow(s, true)).join('') : '<p class="teacher-empty">Mọi học sinh đã được xếp lớp.</p>'}</div>
+    </div>`;
+}
+
 async function adminCreateUser() {
-  const name = $('#admin-new-name').value; const email = $('#admin-new-email').value; const password = $('#admin-new-password').value;
-  const role = $('#admin-new-role').value; const className = $('#admin-new-class').value;
-  const btn = $('#admin-create'); btn.disabled = true;
+  const name = $('#admin-new-name').value;
+  const email = $('#admin-new-email').value;
+  const password = $('#admin-new-password').value;
+  const role = $('#admin-new-role').value;
+  const className = $('#admin-new-class').value;
+  const btn = $('#admin-create');
+  const errorBox = $('#admin-create-error');
+  const label = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = 'Đang xử lý…';
+  if (errorBox) { errorBox.hidden = true; errorBox.textContent = ''; }
+  let created = false;
   try {
     const users = loadUsers();
     const cleanEmail = email.trim().toLowerCase();
     if (!name.trim()) throw new Error('Hãy nhập tên hiển thị.');
+    if (name.trim().length > 60) throw new Error('Tên hiển thị tối đa 60 ký tự.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error('Email chưa hợp lệ.');
     if (password.length < 6) throw new Error('Mật khẩu cần ít nhất 6 ký tự.');
     if (users.some((u) => u.email === cleanEmail)) throw new Error('Email này đã tồn tại.');
+    if (className && !content.catalog.classes.includes(className)) throw new Error('Lớp học không còn tồn tại.');
+    if (role === 'admin') {
+      const ok = await adminDialog({ title: 'Cấp quyền quản trị viên?', message: `Tài khoản "${name.trim()}" sẽ có toàn quyền quản trị hệ thống. Tiếp tục?`, confirmLabel: 'Cấp quyền' });
+      if (!ok) return;
+    }
     const salt = randomSalt();
     users.push({ id: uid(), name: name.trim(), email: cleanEmail, role, className, salt, hash: await hashPassword(password, salt), createdAt: new Date().toISOString() });
     saveUsers(users);
     showToast(`Đã tạo tài khoản ${name.trim()} (${ROLE_LABELS[role]}).`);
+    created = true;
     renderAdmin();
-  } catch (e) { showToast(e.message); btn.disabled = false; }
+  } catch (e) {
+    if (errorBox) { errorBox.textContent = e.message; errorBox.hidden = false; }
+    showToast(e.message);
+  } finally {
+    if (!created) { btn.disabled = false; btn.innerHTML = label; }
+  }
 }
 
 function changeUserClass(id, className) {
+  if (className && !content.catalog.classes.includes(className)) { showToast('Lớp học không còn tồn tại.'); renderAdmin(); return; }
   const users = loadUsers();
   const user = users.find((u) => u.id === id);
   if (!user) return;
@@ -2247,17 +2383,33 @@ function changeUserClass(id, className) {
   showToast(className ? `Đã xếp ${user.name} vào ${className}.` : `Đã bỏ lớp của ${user.name}.`);
 }
 
+function catalogReferences(key, value) {
+  if (key === 'classes') return loadUsers().filter((u) => u.className === value).length;
+  if (key === 'genres' || key === 'levels') return content.songs.filter((s) => s[key] === value).length;
+  return 0;
+}
+
 function catalogAdd(key) {
-  const input = $(`#cat-new-${key}`);
-  const value = input.value.trim();
+  if (!CATALOG_KEYS.includes(key)) return;
+  const value = ($(`#cat-new-${key}`)?.value || '').trim();
   if (!value) { showToast('Hãy nhập giá trị cần thêm.'); return; }
-  if (content.catalog[key].includes(value)) { showToast('Giá trị này đã có.'); return; }
+  if (value.length > 60) { showToast('Giá trị tối đa 60 ký tự.'); return; }
+  if (content.catalog[key].some((v) => v.toLowerCase() === value.toLowerCase())) { showToast('Giá trị này đã có.'); return; }
   content.catalog[key].push(value);
   saveContent(); renderAdmin(); showToast('Đã thêm vào danh mục.');
 }
 
-function catalogRemove(key, value) {
+async function catalogRemove(key, value) {
+  if (!CATALOG_KEYS.includes(key)) return;
+  const used = catalogReferences(key, value);
+  if (used > 0) {
+    showToast(`"${value}" đang được ${used} ${key === 'classes' ? 'tài khoản' : 'bài hát'} sử dụng. Hãy gán lại trước khi xóa.`);
+    return;
+  }
+  const ok = await adminDialog({ title: 'Xóa khỏi danh mục?', message: `Xóa "${value}" khỏi ${CATALOG_LABELS[key]}?`, confirmLabel: 'Xóa' });
+  if (!ok) return;
   content.catalog[key] = content.catalog[key].filter((v) => v !== value);
+  if (key === 'classes' && content.catalog.classTeachers) delete content.catalog.classTeachers[value];
   saveContent(); renderAdmin(); showToast('Đã xóa khỏi danh mục.');
 }
 
@@ -2265,20 +2417,94 @@ function changeUserRole(id, role) {
   const users = loadUsers();
   const user = users.find((u) => u.id === id);
   if (!user || user.id === currentUser?.id) return;
+  if (user.role === 'admin' && role !== 'admin' && users.filter((u) => u.role === 'admin').length <= 1) {
+    showToast('Phải giữ lại ít nhất một quản trị viên.');
+    renderAdmin();
+    return;
+  }
   user.role = role;
   saveUsers(users);
   showToast(`Đã đổi ${user.name} thành ${ROLE_LABELS[role]}.`);
   renderAdmin();
 }
 
-function deleteUser(id) {
+async function deleteUser(id) {
   if (id === currentUser?.id) return;
   const users = loadUsers();
   const user = users.find((u) => u.id === id);
   if (!user) return;
+  if (user.role === 'admin' && users.filter((u) => u.role === 'admin').length <= 1) {
+    showToast('Không thể xóa quản trị viên cuối cùng.');
+    return;
+  }
+  const ok = await adminDialog({ title: 'Xóa tài khoản?', message: `Xóa tài khoản "${user.name}" (${user.email}) và các bài nộp liên quan? Hành động không thể hoàn tác.`, confirmLabel: 'Xóa tài khoản' });
+  if (!ok) return;
   saveUsers(users.filter((u) => u.id !== id));
+  content.submissions = content.submissions.filter((s) => s.userId !== id);
+  saveContent();
   showToast(`Đã xóa tài khoản ${user.name}.`);
   renderAdmin();
+}
+
+function adminCreateClass() {
+  const value = ($('#admin-class-name')?.value || '').trim();
+  const teacherId = $('#admin-class-teacher')?.value || '';
+  const errorBox = $('#admin-class-error');
+  if (errorBox) { errorBox.hidden = true; errorBox.textContent = ''; }
+  const fail = (message) => { if (errorBox) { errorBox.textContent = message; errorBox.hidden = false; } showToast(message); };
+  if (!value) return fail('Hãy nhập tên lớp.');
+  if (value.length > 60 || /[<>]/.test(value)) return fail('Tên lớp tối đa 60 ký tự, không chứa < hoặc >.');
+  if (content.catalog.classes.some((c) => c.toLowerCase() === value.toLowerCase())) return fail('Tên lớp này đã tồn tại.');
+  content.catalog.classes.push(value);
+  if (teacherId) content.catalog.classTeachers[value] = teacherId;
+  saveContent(); renderAdmin(); showToast(`Đã tạo lớp ${value}.`);
+}
+
+async function adminRenameClass(oldName) {
+  const next = await adminDialog({ title: 'Đổi tên lớp', message: `Đổi "${oldName}" sang tên mới. Học sinh và giáo viên chủ nhiệm sẽ được chuyển tự động.`, defaultValue: oldName, confirmLabel: 'Lưu tên mới' });
+  if (!next || next === oldName) return;
+  if (next.length > 60 || /[<>]/.test(next)) { showToast('Tên lớp không hợp lệ.'); return; }
+  if (content.catalog.classes.some((c) => c !== oldName && c.toLowerCase() === next.toLowerCase())) { showToast('Tên lớp này đã tồn tại.'); return; }
+  content.catalog.classes = content.catalog.classes.map((c) => c === oldName ? next : c);
+  if (content.catalog.classTeachers[oldName]) {
+    content.catalog.classTeachers[next] = content.catalog.classTeachers[oldName];
+    delete content.catalog.classTeachers[oldName];
+  }
+  const users = loadUsers();
+  let changed = 0;
+  users.forEach((u) => { if (u.className === oldName) { u.className = next; changed++; } });
+  saveUsers(users);
+  saveContent(); renderAdmin(); showToast(`Đã đổi "${oldName}" thành "${next}" (${changed} học sinh).`);
+}
+
+async function adminDeleteClass(cls) {
+  const members = loadUsers().filter((u) => u.className === cls).length;
+  if (members > 0) { showToast(`Lớp "${cls}" còn ${members} học sinh. Hãy chuyển các em sang lớp khác trước khi xóa.`); return; }
+  const ok = await adminDialog({ title: 'Xóa lớp học?', message: `Xóa "${cls}" khỏi danh mục lớp?`, confirmLabel: 'Xóa lớp' });
+  if (!ok) return;
+  content.catalog.classes = content.catalog.classes.filter((c) => c !== cls);
+  delete content.catalog.classTeachers[cls];
+  saveContent(); renderAdmin(); showToast(`Đã xóa lớp ${cls}.`);
+}
+
+function adminSetClassTeacher(cls, teacherId) {
+  const teachers = loadUsers().filter((u) => u.role === 'teacher');
+  if (teacherId && !teachers.some((t) => t.id === teacherId)) { showToast('Giáo viên không tồn tại.'); renderAdmin(); return; }
+  if (teacherId) content.catalog.classTeachers[cls] = teacherId;
+  else delete content.catalog.classTeachers[cls];
+  saveContent(); renderAdmin();
+  const teacher = teachers.find((t) => t.id === teacherId);
+  showToast(teacher ? `Đã gán ${teacher.name} làm chủ nhiệm ${cls}.` : `Đã bỏ giáo viên chủ nhiệm ${cls}.`);
+}
+
+function adminAssignStudent(id, className) {
+  if (className && !content.catalog.classes.includes(className)) { showToast('Lớp học không còn tồn tại.'); renderAdmin(); return; }
+  const users = loadUsers();
+  const user = users.find((u) => u.id === id);
+  if (!user || user.role !== 'student') return;
+  user.className = className;
+  saveUsers(users); renderAdmin();
+  showToast(className ? `Đã xếp ${user.name} vào ${className}.` : `Đã bỏ lớp của ${user.name}.`);
 }
 
 // ===== Auth & account dialogs =====
@@ -2778,20 +3004,34 @@ function bindEvents() {
 
   // Admin
   if ($('#admin-app')) {
+    $('#admin-app').addEventListener('submit', (event) => {
+      const form = event.target;
+      if (form.id === 'admin-create-form') { event.preventDefault(); adminCreateUser(); return; }
+      if (form.id === 'admin-class-form') { event.preventDefault(); adminCreateClass(); return; }
+      const catForm = form.closest('[data-cat-form]');
+      if (catForm) { event.preventDefault(); catalogAdd(catForm.dataset.catForm); }
+    });
     $('#admin-app').addEventListener('change', (event) => {
       const role = event.target.closest('[data-user-role]');
-      if (role) changeUserRole(role.dataset.userRole, role.value);
+      if (role) { changeUserRole(role.dataset.userRole, role.value); return; }
       const cls = event.target.closest('[data-user-class]');
-      if (cls) changeUserClass(cls.dataset.userClass, cls.value);
+      if (cls) { changeUserClass(cls.dataset.userClass, cls.value); return; }
+      const classTeacher = event.target.closest('[data-class-teacher]');
+      if (classTeacher) { adminSetClassTeacher(classTeacher.dataset.classTeacher, classTeacher.value); return; }
+      const studentClass = event.target.closest('[data-student-class]');
+      if (studentClass) adminAssignStudent(studentClass.dataset.studentClass, studentClass.value);
     });
     $('#admin-app').addEventListener('click', (event) => {
-      if (event.target.closest('#admin-create')) { adminCreateUser(); return; }
-      const catAdd = event.target.closest('[data-cat-add]');
-      if (catAdd) { catalogAdd(catAdd.dataset.catAdd); return; }
       const catRemove = event.target.closest('[data-cat-remove]');
       if (catRemove) { catalogRemove(catRemove.dataset.catRemove, catRemove.dataset.catValue); return; }
       const del = event.target.closest('[data-user-delete]');
-      if (del && !del.disabled) { if (confirm('Xóa tài khoản này? Hành động không thể hoàn tác.')) deleteUser(del.dataset.userDelete); }
+      if (del && !del.disabled) { deleteUser(del.dataset.userDelete); return; }
+      const rename = event.target.closest('[data-class-rename]');
+      if (rename) { adminRenameClass(rename.dataset.classRename); return; }
+      const classDel = event.target.closest('[data-class-delete]');
+      if (classDel) { adminDeleteClass(classDel.dataset.classDelete); return; }
+      const unassign = event.target.closest('[data-student-unassign]');
+      if (unassign) adminAssignStudent(unassign.dataset.studentUnassign, '');
     });
   }
 
