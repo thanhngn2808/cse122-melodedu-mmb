@@ -263,3 +263,18 @@
 @media (prefers-reduced-motion: reduce) {
   .state-loading::before { animation: none; }
 }
+
+@media (max-width: 940px) {
+  .admin-class-create { grid-template-columns: 1fr 1fr; }
+  .admin-class-create .button { grid-column: 1 / -1; }
+}
+
+@media (max-width: 720px) {
+  .admin-class-row { align-items: stretch; }
+}
+
+@media (max-width: 480px) {
+  .admin-class-create { grid-template-columns: 1fr; }
+  .admin-class-create .button { grid-column: auto; }
+  .admin-dialog-actions { flex-direction: column-reverse; }
+}
