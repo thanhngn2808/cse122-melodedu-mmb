@@ -37,7 +37,7 @@ npx serve .
 ```
 .
 ├── index.html              # chuyển hướng tới pages/index.html
-├── pages/                  # 16 màn hình HTML ngữ nghĩa (mỗi màn một tệp)
+├── pages/                  # 17 màn hình HTML ngữ nghĩa (mỗi màn một tệp)
 ├── css/
 │   ├── style.css           # design system + thành phần + trạng thái UI
 │   └── responsive.css      # toàn bộ @media queries + prefers-reduced-motion
@@ -71,6 +71,15 @@ trang truyền qua query string (ví dụ `?lesson=2`).
 | `teacher-class-analysis.html` | Phân tích lớp học | Giáo viên |
 | `admin-user-management.html` | Quản lý người dùng / lớp | Quản trị viên |
 | `admin-catalog-config.html` | Cấu hình danh mục | Quản trị viên |
+| `admin-class-management.html` | Lớp học & phân công giáo viên | Quản trị viên |
+
+### Khu quản trị (`admin-*`)
+
+Ba màn hình dùng chung khung `#admin-app` (thống kê, 3 tab điều hướng, `#access-denied` khi thiếu quyền `admin`):
+
+- **Người dùng & lớp** (`admin-user-management.html`): tạo tài khoản bằng form có nhãn ẩn, kiểm tra tên/email/mật khẩu (≥6 ký tự)/email trùng, băm PBKDF2-SHA256 với salt, trạng thái "Đang xử lý…"; đổi vai trò, xếp lớp, xóa tài khoản (chặn tự xóa và chặn hạ quyền/xóa admin cuối cùng; dọn bài nộp liên quan).
+- **Danh mục thư viện** (`admin-catalog-config.html`): thêm/xóa thể loại nhạc, cấp độ, lớp học; từ chối xóa giá trị đang được tài khoản hoặc bài hát tham chiếu; dùng `<dialog>` xác nhận thay vì `confirm()`.
+- **Lớp & phân công** (`admin-class-management.html`): tạo/đổi tên/xóa lớp (đồng bộ `content.catalog.classes`, `user.className` và `content.catalog.classTeachers`), gán giáo viên chủ nhiệm, xem sĩ số và danh sách học sinh theo `<details>`, gán/bỏ lớp cho học sinh chưa xếp lớp.
 
 ## Design system & responsive
 
