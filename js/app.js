@@ -525,7 +525,7 @@ function renderPageContent() {
     updateStageTarget();
     renderMelodyPreview();
   } else if (PAGE === 'instruments') { renderPiano(); renderDrums(); renderBeats(); }
-  else if (PAGE === 'quiz') { renderProgress(); renderQuiz(); }
+  else if (PAGE === 'quiz') { renderProgress(); if (window.MelodEduQuiz) window.MelodEduQuiz.render(); else renderQuiz(); }
   else if (PAGE === 'karaoke') renderKaraoke();
   else if (PAGE === 'ear') renderEar();
   else if (PAGE.startsWith('teacher')) renderTeacher();
@@ -2915,8 +2915,8 @@ function bindEvents() {
     });
   }
 
-  // Quiz
-  if ($('#quiz-app')) $('#quiz-app').addEventListener('click', (event) => {
+  // Quiz (nhường quyền cho module js/modules/quiz.js khi đã nạp)
+  if ($('#quiz-app') && !window.MelodEduQuiz) $('#quiz-app').addEventListener('click', (event) => {
     if (event.target.closest('#quiz-start')) { startQuiz(); return; }
     const option = event.target.closest('[data-quiz-option]');
     if (option) { selectQuizOption(Number(option.dataset.quizOption)); return; }
