@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/responsive.css">
   <script src="../js/app.js" defer></script>
+  <script src="../js/modules/visualization.js" defer></script>
+  <script src="../js/modules/ai.js" defer></script>
 </head>
 <body data-page="learn">
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -121,6 +123,18 @@
             <aside class="lesson-list-panel"><div class="lesson-list-heading"><span>NỘI DUNG KHÓA HỌC</span><span>NGẮN</span></div><div id="lesson-list"><p class="state-loading" role="status">Đang tải…</p></div><div class="learn-note"><svg><use href="#i-info"/></svg><p>Bạn có thể học theo thứ tự hoặc chọn bài mình quan tâm.</p></div></aside>
             <article class="lesson-reader" id="lesson-content" aria-live="polite"><p class="state-loading" role="status">Đang tải…</p></article>
           </div>
+
+          <section class="viz-ai-hub" id="viz-ai-hub" aria-labelledby="viz-ai-title">
+            <div class="section-heading compact">
+              <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> TRỰC QUAN HÓA &amp; TRỢ LÝ AI</p>
+                <h2 id="viz-ai-title">Ôn tập bằng thẻ lật, sơ đồ âm nhạc &amp; AI 7 bước</h2>
+              </div>
+              <a class="text-button" href="student-quiz.html">Sang làm Mini-Quiz <svg><use href="#i-arrow"/></svg></a>
+            </div>
+            <div id="viz-app"><p class="state-loading" role="status">Đang tải công cụ trực quan hóa…</p></div>
+            <div id="ai-app" class="ai-app-mount"><p class="state-loading" role="status">Đang tải trợ lý AI…</p></div>
+          </section>
         </section>
       </main>
 </main>

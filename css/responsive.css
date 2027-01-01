@@ -278,3 +278,37 @@
   .admin-class-create .button { grid-column: auto; }
   .admin-dialog-actions { flex-direction: column-reverse; }
 }
+
+/* ===== Visualization & AI responsive ===== */
+@media (max-width: 1100px) {
+  .ai-stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 940px) {
+  .viz-diagram-grid, .ai-output-grid { grid-template-columns: 1fr; }
+  .ai-quick-picks { margin-left: 0; }
+}
+
+@media (max-width: 720px) {
+  .viz-shell, .ai-shell { padding: 18px; }
+  .ai-form-grid, .quiz-config-row { grid-template-columns: 1fr; }
+  .ai-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flashcard-controls { flex-direction: column; align-items: stretch; }
+  .flashcard-nav { justify-content: space-between; }
+  .flashcard-rate { justify-content: stretch; }
+  .flashcard-rate .button { flex: 1; }
+  .viz-note-pills { grid-template-columns: repeat(4, 1fr); }
+  .ai-saved-item { flex-wrap: wrap; }
+}
+
+@media (max-width: 480px) {
+  .flashcard-3d, .flashcard-inner { min-height: 280px; }
+  .flashcard-face { padding: 18px; }
+  .viz-note-pills { grid-template-columns: repeat(2, 1fr); }
+  .cof-info-top { flex-direction: column; align-items: flex-start; }
+  .quiz-intro-actions .button { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-inner { transition: none; }
+}
